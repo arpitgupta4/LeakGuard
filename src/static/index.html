@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeakGuard — Secret Scanner &amp; Entropy Guard</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --crit: #ef4444;
+      --high: #f97316;
+      --med: #eab308;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 28px 16px 48px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+    h1 { margin: 0 0 4px; font-size: 1.75rem; color: #f8fafc; }
+    header p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .pill { background: rgba(56, 189, 248, 0.14); color: var(--accent); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); }
+    .kpi-val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    input[type="text"], textarea {
+      width: 100%;
+      background: #020617;
+      color: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88rem;
+    }
+    textarea { min-height: 145px; resize: vertical; }
+    .actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent-dark); color: #fff; }
+    .btn-primary:hover { background: var(--accent); color: #0b1220; }
+    .btn-ghost { background: #1e293b; color: var(--text); }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+    .CRITICAL { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .HIGH { background: rgba(249, 115, 22, 0.2); color: #fdba74; }
+    .MEDIUM { background: rgba(234, 179, 8, 0.2); color: #fde047; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: #cbd5e1; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .empty { color: var(--muted); font-size: 0.88rem; }
+    .hidden { display: none; }
+    footer { text-align: center; font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>LeakGuard</h1>
+        <p>Regex + Shannon entropy secret scanner with SHA-256 masking, deduplication &amp; JSON logs.</p>
+      </div>
+      <span class="pill">Zero Raw Secrets Stored</span>
+    </header>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Unique Secrets Found</div><div id="k-unique" class="kpi-val">0</div></div>
+      <div class="kpi"><div class="kpi-label">Total Occurrences</div><div id="k-hits" class="kpi-val">0</div></div>
+      <div class="kpi"><div class="kpi-label">Critical</div><div id="k-crit" class="kpi-val" style="color:var(--crit);">0</div></div>
+      <div class="kpi"><div class="kpi-label">High / Medium</div><div id="k-hm" class="kpi-val" style="color:var(--high);">0 / 0</div></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <strong>Scan Code, Config, or Logs</strong>
+        <input id="source" type="text" value="app.env" style="max-width:190px;" aria-label="Source name" />
+      </div>
+      <textarea id="input-text" placeholder="Paste code, .env files, or logs here to scan for leaked secrets..."></textarea>
+      <div class="actions">
+        <button id="scan-btn" class="btn-primary">Scan for Secrets</button>
+        <button id="sample-btn" class="btn-ghost" type="button">Generate Random Sample</button>
+      </div>
+    </div>
+
+    <div id="scan-result" class="card hidden">
+      <div class="row">
+        <strong id="scan-summary"></strong>
+      </div>
+      <table>
+        <thead><tr><th>Line</th><th>Rule</th><th>Severity</th><th>Masked Value</th><th>Entropy</th><th>SHA-256 (short)</th></tr></thead>
+        <tbody id="scan-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <strong>Deduplicated Findings Store (SQLite)</strong>
+        <button id="refresh-btn" class="btn-ghost" type="button">Refresh</button>
+      </div>
+      <table>
+        <thead><tr><th>Rule</th><th>Severity</th><th>Masked Value</th><th>Hits</th><th>Source</th><th>Last Seen (UTC)</th></tr></thead>
+        <tbody id="history-tbody"></tbody>
+      </table>
+    </div>
+
+    <footer>FastAPI · structlog · SQLite · Hypothesis · Ruff · <a href="/docs">API Docs</a></footer>
+  </div>
+
+  <script>
+    async function loadState() {
+      const m = await (await fetch("/metrics")).json();
+      document.getElementById("k-unique").textContent = m.unique_secrets;
+      document.getElementById("k-hits").textContent = m.total_hits;
+      document.getElementById("k-crit").textContent = m.by_severity.CRITICAL;
+      document.getElementById("k-hm").textContent = `${m.by_severity.HIGH} / ${m.by_severity.MEDIUM}`;
+
+      const f = await (await fetch("/findings?limit=30")).json();
+      const body = document.getElementById("history-tbody");
+      body.innerHTML = (f.items || []).map((r) => `<tr>
+        <td>${r.rule}</td>
+        <td><span class="badge ${r.severity}">${r.severity}</span></td>
+        <td class="mono">${r.masked_value}</td>
+        <td><strong>${r.hit_count}</strong></td>
+        <td class="mono">${r.source}</td>
+        <td class="mono">${r.last_seen.replace("T", " ")}</td>
+      </tr>`).join("") || `<tr><td colspan="6" class="empty">No findings yet. Load the sample leak and hit Scan!</td></tr>`;
+    }
+
+    function randChars(len, charset) {
+      let out = "";
+      for (let i = 0; i < len; i++) out += charset[Math.floor(Math.random() * charset.length)];
+      return out;
+    }
+
+    document.getElementById("sample-btn").addEventListener("click", () => {
+      const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+      const ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      const SOURCES = ["deploy.env", "ci-logs.txt", "settings.py", "config.yaml", "backend.env"];
+      const pools = [
+        () => `AWS_ACCESS_KEY_ID=${"AKIA" + randChars(16, UPPER)}`,
+        () => `GITHUB_TOKEN=${"ghp_" + randChars(28, ALNUM)}`,
+        () => `OPENAI_API_KEY=${"sk-" + randChars(28, ALNUM)}`,
+        () => `SLACK_BOT_TOKEN=${"xoxb-" + randChars(12, "0123456789") + "-" + randChars(16, ALNUM)}`,
+        () => `JWT_SECRET=${randChars(32, ALNUM + "_-")}`,
+        () => `SIGNING_KEY=${randChars(30, ALNUM + "+/")}`,
+      ];
+      const picked = pools.sort(() => Math.random() - 0.5).slice(0, 3).map((fn) => fn());
+      picked.push("DEBUG=false", "PORT=8000");
+      document.getElementById("source").value = SOURCES[Math.floor(Math.random() * SOURCES.length)];
+      document.getElementById("input-text").value = picked.join("\n");
+    });
+
+    document.getElementById("scan-btn").addEventListener("click", async () => {
+      const text = document.getElementById("input-text").value;
+      const source = document.getElementById("source").value.trim() || "paste";
+      if (!text.trim()) return;
+
+      const res = await fetch("/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, source }),
+      });
+      const data = await res.json();
+      document.getElementById("scan-summary").textContent =
+        `Found ${data.findings_count} secret(s) — ${data.new_unique} newly recorded`;
+      document.getElementById("scan-tbody").innerHTML = data.findings.map((r) => `<tr>
+        <td>${r.line}</td>
+        <td>${r.rule}</td>
+        <td><span class="badge ${r.severity}">${r.severity}</span></td>
+        <td class="mono">${r.masked_value}</td>
+        <td>${r.entropy}</td>
+        <td class="mono">${r.sha256_hash.slice(0, 12)}...</td>
+      </tr>`).join("") || `<tr><td colspan="6" class="empty">No leaks detected. Clean!</td></tr>`;
+      document.getElementById("scan-result").classList.remove("hidden");
+      loadState();
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", loadState);
+    loadState();
+  </script>
+</body>
+</html>

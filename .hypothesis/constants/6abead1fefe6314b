@@ -1,0 +1,4 @@
+# file: /Users/arpit/Desktop/leakguard/src/scanner.py
+# hypothesis_version: 6.141.1
+
+[0.0, 4.3, '*', 'AWS Access Key', 'CRITICAL', 'GitHub Token', 'HIGH', 'High-Entropy Secret', 'MEDIUM', 'OpenAI / API Key', 'Private Key Header', 'Slack Token', '\\bAKIA[0-9A-Z]{16}\\b', 'entropy', 'line', 'masked_value', 'rule', 'severity', 'sha256_hash', 'utf-8']

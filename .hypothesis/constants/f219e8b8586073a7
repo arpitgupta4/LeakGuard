@@ -1,0 +1,4 @@
+# file: /Users/arpit/Desktop/leakguard/src/db.py
+# hypothesis_version: 6.141.1
+
+['CRITICAL', 'HIGH', 'MEDIUM', 'by_severity', 'entropy', 'leakguard.db', 'masked_value', 'paste', 'rule', 'seconds', 'severity', 'sha256_hash', 'total_hits', 'unique_secrets']
