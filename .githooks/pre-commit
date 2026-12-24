@@ -1,0 +1,4 @@
+#!/bin/sh
+# Git runs this from the root of the working tree. Only the Python standard library is needed.
+set -eu
+exec python3 -m src.cli --staged

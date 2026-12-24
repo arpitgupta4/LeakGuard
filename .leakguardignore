@@ -1,0 +1,2 @@
+# One repository-relative path or glob per line. Only exempt synthetic fixtures.
+tests/fixtures/example-credentials.txt

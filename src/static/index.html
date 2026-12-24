@@ -79,13 +79,13 @@
     <header>
       <div>
         <h1>LeakGuard</h1>
-        <p>Regex + Shannon entropy secret scanner with SHA-256 masking, deduplication &amp; JSON logs.</p>
+        <p>Find possible credentials in code, configuration and logs.</p>
       </div>
-      <span class="pill">Zero Raw Secrets Stored</span>
+      <span class="pill">Masked findings</span>
     </header>
 
     <div class="kpis">
-      <div class="kpi"><div class="kpi-label">Unique Secrets Found</div><div id="k-unique" class="kpi-val">0</div></div>
+      <div class="kpi"><div class="kpi-label">Unique findings</div><div id="k-unique" class="kpi-val">0</div></div>
       <div class="kpi"><div class="kpi-label">Total Occurrences</div><div id="k-hits" class="kpi-val">0</div></div>
       <div class="kpi"><div class="kpi-label">Critical</div><div id="k-crit" class="kpi-val" style="color:var(--crit);">0</div></div>
       <div class="kpi"><div class="kpi-label">High / Medium</div><div id="k-hm" class="kpi-val" style="color:var(--high);">0 / 0</div></div>
@@ -128,6 +128,12 @@
   </div>
 
   <script>
+    function escapeHTML(value) {
+      const node = document.createElement("span");
+      node.textContent = value;
+      return node.innerHTML;
+    }
+
     async function loadState() {
       const m = await (await fetch("/metrics")).json();
       document.getElementById("k-unique").textContent = m.unique_secrets;
@@ -140,9 +146,9 @@
       body.innerHTML = (f.items || []).map((r) => `<tr>
         <td>${r.rule}</td>
         <td><span class="badge ${r.severity}">${r.severity}</span></td>
-        <td class="mono">${r.masked_value}</td>
+        <td class="mono">${escapeHTML(r.masked_value)}</td>
         <td><strong>${r.hit_count}</strong></td>
-        <td class="mono">${r.source}</td>
+        <td class="mono">${escapeHTML(r.source)}</td>
         <td class="mono">${r.last_seen.replace("T", " ")}</td>
       </tr>`).join("") || `<tr><td colspan="6" class="empty">No findings yet. Load the sample leak and hit Scan!</td></tr>`;
     }
@@ -188,7 +194,7 @@
         <td>${r.line}</td>
         <td>${r.rule}</td>
         <td><span class="badge ${r.severity}">${r.severity}</span></td>
-        <td class="mono">${r.masked_value}</td>
+        <td class="mono">${escapeHTML(r.masked_value)}</td>
         <td>${r.entropy}</td>
         <td class="mono">${r.sha256_hash.slice(0, 12)}...</td>
       </tr>`).join("") || `<tr><td colspan="6" class="empty">No leaks detected. Clean!</td></tr>`;

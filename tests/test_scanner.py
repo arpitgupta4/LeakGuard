@@ -45,7 +45,8 @@ def test_sqlite_deduplication_by_sha256(tmp_path):
     assert len(get_findings(db_path=db_file)) == 1
 
 
-def test_api_health_and_scan():
+def test_api_health_and_scan(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     assert client.get("/health").status_code == 200
     assert client.get("/").status_code == 200
     fake_aws = "AKIA" + "IOSFODNN7EXAMPLE"
@@ -72,3 +73,9 @@ def test_mask_never_exposes_full_secret(secret):
 @given(st.text(max_size=120))
 def test_entropy_is_non_negative(value):
     assert shannon_entropy(value) >= 0.0
+
+def test_signature_and_entropy_overlap_only_count_once():
+    token = "sk-" + "abcdefghijklmnopqrstuvwx"
+    row = scan_text("OPENAI_API_KEY=" + token)
+    assert len(row) == 1
+    assert row[0]["sha256_hash"] == scan_text(token)[0]["sha256_hash"]
